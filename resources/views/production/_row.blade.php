@@ -86,7 +86,7 @@
         </div>
     </div>
 
-    @if ($isComplete)
+    @if (($isComplete ?? false) || (($isRuff ?? false)))
         <div class="mt-2" data-availability></div>
     @endif
 </div>

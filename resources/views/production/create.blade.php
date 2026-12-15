@@ -5,7 +5,7 @@
 @section('content')
     <div class="page-heading">
         <div class="page-heading-icon">
-            <i class="bi {{ $process->slug === 'ruff' ? 'bi-scissors' : 'bi-check2-circle' }}"></i>
+            <i class="bi {{ $process->slug === 'complete' ? 'bi-check2-circle' : 'bi-scissors' }}"></i>
         </div>
         <div class="page-heading-text">
             <h1>New {{ $process->name }} Entry</h1>

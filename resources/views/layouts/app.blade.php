@@ -33,6 +33,9 @@
                 <a href="{{ route('dashboard') }}" class="sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
                     <i class="bi bi-speedometer2"></i> Dashboard
                 </a>
+                <a href="{{ route('cutting.index') }}" class="sidebar-link {{ request()->routeIs('cutting.*') ? 'active' : '' }}">
+                    <i class="bi bi-scissors"></i> Cutting Production
+                </a>
                 <a href="{{ route('ruff.index') }}" class="sidebar-link {{ request()->routeIs('ruff.*') ? 'active' : '' }}">
                     <i class="bi bi-scissors"></i> Ruff Production
                 </a>

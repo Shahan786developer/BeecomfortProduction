@@ -5,12 +5,14 @@
 @section('content')
     <div class="page-heading">
         <div class="page-heading-icon">
-            <i class="bi {{ $process->slug === 'ruff' ? 'bi-scissors' : 'bi-check2-circle' }}"></i>
+            <i class="bi {{ $process->slug === 'complete' ? 'bi-check2-circle' : 'bi-scissors' }}"></i>
         </div>
         <div class="page-heading-text">
             <h1>{{ $process->name }} Production</h1>
             <p>
-                @if ($process->slug === 'ruff')
+                @if ($process->slug === 'cutting')
+                    Record pieces cut in the Cutting process.
+                @elseif ($process->slug === 'ruff')
                     Record pieces produced in the Ruff process.
                 @else
                     Record completed pieces; quantities are deducted from Ruff remaining and added to Inventory.
@@ -64,7 +66,7 @@
         @if ($entries->isEmpty())
             <div class="empty-state">
                 <div class="empty-icon">
-                    <i class="bi {{ $process->slug === 'ruff' ? 'bi-scissors' : 'bi-check2-circle' }}"></i>
+                    <i class="bi {{ $process->slug === 'complete' ? 'bi-check2-circle' : 'bi-scissors' }}"></i>
                 </div>
                 <h5>No {{ strtolower($process->name) }} entries found</h5>
                 <p>{{ request()->filled('q') || request()->filled('from') || request()->filled('to') ? 'Try different filters.' : 'Create the first entry for this process.' }}</p>

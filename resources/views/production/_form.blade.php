@@ -18,7 +18,7 @@
                 <p>Select the employee and date for this {{ strtolower($process->name) }} work.</p>
             </div>
             <span class="badge-soft {{ $process->slug === 'ruff' ? 'badge-soft-blue' : 'badge-soft-purple' }}">
-                <i class="bi {{ $process->slug === 'ruff' ? 'bi-scissors' : 'bi-check2-circle' }}"></i>
+                <i class="bi {{ $process->slug === 'complete' ? 'bi-check2-circle' : 'bi-scissors' }}"></i>
                 {{ $process->name }}
             </span>
         </div>
@@ -114,6 +114,20 @@
         </button>
     </div>
 
+    @if ($isRuff ?? false)
+        <div class="availability-panel mb-3">
+            <div class="avail-head">
+                <span><i class="bi bi-scissors"></i> Ruff entry rule</span>
+                <span>Cutting available only</span>
+            </div>
+            @if ($isEdit ?? false)
+                Each size can be at most the Cutting quantity still available for that article and color, including the quantity already saved on this entry.
+            @else
+                Each size can only be cut up to the Cutting quantity still available for that article and color.
+            @endif
+        </div>
+    @endif
+
     @if ($isComplete)
         <div class="availability-panel mb-3">
             <div class="avail-head">
@@ -195,6 +209,7 @@
         'availability' => $availability,
         'employeeData' => $employeeData,
         'isComplete' => $isComplete,
+        'isRuff' => (bool) ($isRuff ?? false),
         'isEdit' => $isEdit,
     ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}</script>
 </form>

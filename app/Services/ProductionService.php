@@ -26,6 +26,10 @@ class ProductionService
         return DB::transaction(function () use ($process, $data) {
             $items = $this->buildItems($process, $data['items']);
 
+            if ($process->slug === 'ruff') {
+                $this->assertRuffWithinCutting($items);
+            }
+
             if ($process->slug === 'complete') {
                 $this->assertAvailability($items);
             }
@@ -58,12 +62,17 @@ class ProductionService
             $existingItems = $entry->items->keyBy('id');
             $items = $this->buildItems($entry->process, $data['items'], $existingItems);
 
+            if ($entry->process->slug === 'ruff') {
+                $this->assertRuffWithinCutting($items, $entry->id);
+                $this->assertRuffNotBelowCompleted($entry, $items);
+            }
+
             if ($entry->process->slug === 'complete') {
                 $this->assertAvailability($items, $entry->id);
             }
 
-            if ($entry->process->slug === 'ruff') {
-                $this->assertRuffNotBelowCompleted($entry, $items);
+            if ($entry->process->slug === 'cutting') {
+                $this->assertCuttingCoversRuff($items, $entry->id);
             }
 
             $totals = $this->totals($items);
@@ -93,6 +102,10 @@ class ProductionService
 
             if ($entry->process->slug === 'ruff') {
                 $this->assertRuffDeleteAllowed($entry);
+            }
+
+            if ($entry->process->slug === 'cutting') {
+                $this->assertCuttingCoversRuff([], $entry->id);
             }
 
             EmployeeLedger::query()
@@ -218,6 +231,82 @@ class ProductionService
             'qty' => array_sum(array_column($items, 'total_qty')),
             'amount' => round(array_sum(array_column($items, 'amount')), 2),
         ];
+    }
+
+    private function assertRuffWithinCutting(array $items, ?int $excludeEntryId = null): void
+    {
+        $matrix = $this->inventory->matrix($excludeEntryId);
+
+        // Legacy data may contain Ruff entries without Cutting history.
+        // The Cutting limit is enforced once Cutting entries exist.
+        $hasCutting = collect($matrix)->contains(fn ($row) => ((int) ($row['cutting_total'] ?? 0)) > 0);
+
+        if (! $hasCutting) {
+            return;
+        }
+
+        // Aggregate the requested quantities per article/color and size so
+        // the whole entry is checked against the Cutting remaining stock.
+        $requested = [];
+
+        foreach ($items as $item) {
+            $key = $item['article_id'].'-'.$item['color_id'];
+
+            foreach (ProductionEntryItem::SIZES as $size) {
+                $requested[$key][$size] = ($requested[$key][$size] ?? 0) + (int) $item['size_'.$size];
+            }
+        }
+
+        foreach ($requested as $key => $sizes) {
+            $row = $matrix[$key] ?? null;
+            $articleId = (int) explode('-', $key)[0];
+            $colorId = (int) explode('-', $key)[1];
+
+            foreach (ProductionEntryItem::SIZES as $size) {
+                $available = 0;
+
+                if ($row) {
+                    $available = ((int) $row['cutting'][$size]) - ((int) $row['ruff'][$size]);
+                }
+
+                $need = (int) ($sizes[$size] ?? 0);
+
+                if ($need > $available) {
+                    throw ValidationException::withMessages([
+                        'items' => "Only {$available} pcs of size {$size} for {$key} are available to cut. You entered {$need}.",
+                    ]);
+                }
+            }
+        }
+    }
+
+    private function assertCuttingCoversRuff(array $items, ?int $excludeEntryId = null): void
+    {
+        $matrix = $this->inventory->matrix($excludeEntryId);
+
+        // New cutting quantities for the edited entry.
+        $newCutting = [];
+
+        foreach ($items as $item) {
+            $key = $item['article_id'].'-'.$item['color_id'];
+
+            foreach (ProductionEntryItem::SIZES as $size) {
+                $newCutting[$key][$size] = ($newCutting[$key][$size] ?? 0) + (int) $item['size_'.$size];
+            }
+        }
+
+        foreach ($matrix as $key => $row) {
+            foreach (ProductionEntryItem::SIZES as $size) {
+                $cut = ((int) $row['cutting'][$size]) + ((int) ($newCutting[$key][$size] ?? 0));
+                $ruff = ((int) $row['ruff'][$size]);
+
+                if ($cut < $ruff) {
+                    throw ValidationException::withMessages([
+                        'items' => "Cutting has only {$cut} pcs of size {$size} for {$row['article']} ({$row['color']}) but {$ruff} pcs are already required by the Ruff entries. Increase the cutting quantity.",
+                    ]);
+                }
+            }
+        }
     }
 
     private function assertAvailability(array $items, ?int $excludeEntryId = null): void

@@ -10,6 +10,11 @@ class ProcessSeeder extends Seeder
     public function run(): void
     {
         Process::updateOrCreate(
+            ['slug' => 'cutting'],
+            ['name' => 'Cutting', 'sort_order' => 0, 'is_active' => true]
+        );
+
+        Process::updateOrCreate(
             ['slug' => 'ruff'],
             ['name' => 'Ruff', 'sort_order' => 1, 'is_active' => true]
         );

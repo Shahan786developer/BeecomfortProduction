@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\CashPaymentController;
+use App\Http\Controllers\CuttingProductionController;
 use App\Http\Controllers\ColorController;
 use App\Http\Controllers\CompleteProductionController;
 use App\Http\Controllers\DashboardController;
@@ -19,6 +20,15 @@ Route::resource('employees', EmployeeController::class)->except(['show']);
 Route::resource('articles', ArticleController::class)->except(['show']);
 Route::resource('colors', ColorController::class)->except(['show']);
 Route::resource('rates', ProcessRateController::class)->except(['show'])->parameters(['rates' => 'rate']);
+
+Route::prefix('cutting')->name('cutting.')->controller(CuttingProductionController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/create', 'create')->name('create');
+    Route::post('/', 'store')->name('store');
+    Route::get('/{entry}/edit', 'edit')->name('edit');
+    Route::put('/{entry}', 'update')->name('update');
+    Route::delete('/{entry}', 'destroy')->name('destroy');
+});
 
 Route::prefix('ruff')->name('ruff.')->controller(RuffProductionController::class)->group(function () {
     Route::get('/', 'index')->name('index');

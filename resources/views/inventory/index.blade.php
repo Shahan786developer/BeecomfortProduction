@@ -201,6 +201,63 @@
     <div class="app-card">
         <div class="card-head">
             <div>
+                <h5><i class="bi bi-scissors me-1 text-primary"></i> Cutting — Cut but Not Yet Ruffled</h5>
+                <p>These pieces are cut in Cutting but have not been picked up by the Ruff stage.</p>
+            </div>
+            <a href="{{ route('cutting.index') }}" class="btn btn-sm btn-light">View Cutting Production</a>
+        </div>
+
+        @if ($cuttingWip->isEmpty())
+            <div class="empty-state py-4">
+                <p class="mb-0">No cut work is waiting for the Ruff stage.</p>
+            </div>
+        @else
+            <div class="table-responsive">
+                <table class="table app-table table-scroll">
+                    <thead>
+                        <tr>
+                            <th>Article / Color</th>
+                            <th class="text-end">Cut</th>
+                            <th class="text-end">Ruff</th>
+                            <th class="text-end">Waiting</th>
+                            <th>Waiting by Size</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($cuttingWip as $row)
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{ $row['article'] }}</div>
+                                    <div class="color-chip mt-1">
+                                        <span style="background: {{ $row['color_code'] }};"></span>
+                                        {{ $row['color'] }}
+                                    </div>
+                                </td>
+                                <td class="text-end money">{{ format_qty($row['cutting_total']) }}</td>
+                                <td class="text-end money">{{ format_qty($row['ruff_total']) }}</td>
+                                <td class="text-end">
+                                    <span class="badge-soft badge-soft-warning">{{ format_qty($row['cutting_remaining_total']) }} pcs</span>
+                                </td>
+                                <td>
+                                    <div class="avail-sizes">
+                                        @foreach ($row['cutting_remaining'] as $size => $qty)
+                                            @if ($qty > 0)
+                                                <span class="avail-chip"><b>{{ $size }}</b> · {{ format_qty($qty) }}</span>
+                                            @endif
+                                        @endforeach
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
+
+    <div class="app-card">
+        <div class="card-head">
+            <div>
                 <h5><i class="bi bi-scissors me-1 text-primary"></i> Ruff — Waiting to be Completed</h5>
                 <p>These pieces are produced in Ruff but have not reached inventory yet.</p>
             </div>

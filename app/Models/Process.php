@@ -38,6 +38,7 @@ class Process extends Model
     public function getPrefixAttribute(): string
     {
         return match ($this->slug) {
+            'cutting' => 'CUT',
             'ruff' => 'RUF',
             'complete' => 'CMP',
             default => strtoupper(substr($this->slug, 0, 3)),

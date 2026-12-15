@@ -7,10 +7,13 @@
         <div class="page-heading-icon"><i class="bi bi-speedometer2"></i></div>
         <div class="page-heading-text">
             <h1>Production Dashboard</h1>
-            <p>Ruff, Complete, inventory and employee payables at a glance.</p>
+            <p>Cutting, Ruff, Complete, inventory and employee payables at a glance.</p>
         </div>
         <div class="page-heading-actions">
-            <a href="{{ route('ruff.create') }}" class="btn btn-primary">
+            <a href="{{ route('cutting.create') }}" class="btn btn-primary">
+                <i class="bi bi-scissors"></i> New Cutting Entry
+            </a>
+            <a href="{{ route('ruff.create') }}" class="btn btn-light">
                 <i class="bi bi-plus-lg"></i> New Ruff Entry
             </a>
             <a href="{{ route('complete.create') }}" class="btn btn-light">
@@ -27,6 +30,10 @@
             </div>
 
             <div class="flow-metrics">
+                <div class="flow-metric">
+                    <small>Cutting Produced</small>
+                    <strong>{{ format_qty($stats['cutting'] ?? 0) }}</strong><span>pcs</span>
+                </div>
                 <div class="flow-metric">
                     <small>Ruff Produced</small>
                     <strong>{{ format_qty($stats['ruff']) }}</strong><span>pcs</span>
@@ -163,7 +170,7 @@
         <div class="card-head">
             <div>
                 <h5><i class="bi bi-boxes me-1 text-primary"></i> Work in Process</h5>
-                <p>Ruff quantity still waiting to be completed, by article and color.</p>
+                <p>Ruff quantity still waiting to be completed, by article and color. Cut work waiting for the Ruff stage is shown on the Inventory page.</p>
             </div>
             <a href="{{ route('complete.create') }}" class="btn btn-sm btn-outline-primary">
                 <i class="bi bi-arrow-right-circle"></i> Complete Production
@@ -231,7 +238,7 @@
                 <div class="card-head">
                     <div>
                         <h5><i class="bi bi-clock-history me-1 text-primary"></i> Recent Production</h5>
-                        <p>Latest Ruff and Complete entries.</p>
+                        <p>Latest Cutting, Ruff and Complete entries.</p>
                     </div>
                     <a href="{{ route('ruff.index') }}" class="btn btn-sm btn-light">View all</a>
                 </div>

@@ -188,9 +188,10 @@ abstract class BaseProductionController extends Controller
         $matrix = $this->inventoryService->matrix($entry?->id);
         $availability = $this->inventoryService->forJs($matrix);
 
-        // When editing a Complete entry, the matrix excludes it. Add its own
-        // saved quantities back so the form shows the maximum editable amount.
-        if ($entry && $process->slug === 'complete') {
+        // When editing a Complete or Ruff entry, the matrix excludes it.
+        // Add its own saved quantities back so the form shows the maximum
+        // editable amount for that stage.
+        if ($entry && in_array($process->slug, ['complete', 'ruff'], true)) {
             foreach ($entry->items as $item) {
                 $articleKey = (string) $item->article_id;
                 $colorKey = (string) $item->color_id;
@@ -200,14 +201,22 @@ abstract class BaseProductionController extends Controller
                         'total' => 0,
                         'ruff_total' => 0,
                         'complete_total' => 0,
+                        'cutting_total' => 0,
                         'sizes' => array_fill_keys(ProductionEntryItem::SIZES, 0),
+                        'cutting_sizes' => array_fill_keys(ProductionEntryItem::SIZES, 0),
                     ];
                 }
 
                 foreach (ProductionEntryItem::SIZES as $size) {
                     $qty = (int) $item->{'size_'.$size};
-                    $availability[$articleKey][$colorKey]['sizes'][$size] += $qty;
-                    $availability[$articleKey][$colorKey]['total'] += $qty;
+
+                    if ($process->slug === 'ruff') {
+                        $availability[$articleKey][$colorKey]['cutting_sizes'][$size] += $qty;
+                        $availability[$articleKey][$colorKey]['cutting_total'] += $qty;
+                    } else {
+                        $availability[$articleKey][$colorKey]['sizes'][$size] += $qty;
+                        $availability[$articleKey][$colorKey]['total'] += $qty;
+                    }
                 }
             }
         }
@@ -240,6 +249,7 @@ abstract class BaseProductionController extends Controller
             'remainingByArticle' => $remainingByArticle,
             'employeeData' => $employeeData,
             'isComplete' => $process->slug === 'complete',
+            'isRuff' => $process->slug === 'ruff',
         ];
     }
 

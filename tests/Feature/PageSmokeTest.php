@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\CuttingProductionController;
 use App\Models\Article;
 use App\Models\CashPayment;
 use App\Models\Color;

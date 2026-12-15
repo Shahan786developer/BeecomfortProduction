@@ -11,13 +11,16 @@ class ProcessRateSeeder extends Seeder
 {
     public function run(): void
     {
+        $cutting = Process::query()->where('slug', 'cutting')->first();
         $ruff = Process::query()->where('slug', 'ruff')->first();
         $complete = Process::query()->where('slug', 'complete')->first();
 
-        if (! $ruff || ! $complete) {
+        if (! $cutting || ! $ruff || ! $complete) {
             return;
         }
 
+        // Cutting starts at the same rates as Ruff. Change them in Rate Master
+        // if cutting is paid at a different rate.
         $rates = [
             ['std' => 4.50, 'plus' => 5.50, 'complete_std' => 8.00, 'complete_plus' => 9.50],
             ['std' => 4.00, 'plus' => 5.00, 'complete_std' => 7.50, 'complete_plus' => 9.00],
@@ -31,6 +34,11 @@ class ProcessRateSeeder extends Seeder
 
         foreach ($articles as $index => $article) {
             $rate = $rates[$index % count($rates)];
+
+            ProcessRate::firstOrCreate(
+                ['article_id' => $article->id, 'process_id' => $cutting->id],
+                ['rate_std' => $rate['std'], 'rate_plus' => $rate['plus']]
+            );
 
             ProcessRate::firstOrCreate(
                 ['article_id' => $article->id, 'process_id' => $ruff->id],
