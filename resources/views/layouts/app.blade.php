@@ -42,8 +42,22 @@
                 <a href="{{ route('complete.index') }}" class="sidebar-link {{ request()->routeIs('complete.*') ? 'active' : '' }}">
                     <i class="bi bi-check2-circle"></i> Complete Production
                 </a>
+                <a href="{{ route('packing.index') }}" class="sidebar-link {{ request()->routeIs('packing.*') ? 'active' : '' }}">
+                    <i class="bi bi-box-seam"></i> Packing Production
+                </a>
+                <a href="{{ route('damage.index') }}" class="sidebar-link {{ request()->routeIs('damage.*') ? 'active' : '' }}">
+                    <i class="bi bi-exclamation-diamond"></i> Damage Products
+                </a>
                 <a href="{{ route('inventory.index') }}" class="sidebar-link {{ request()->routeIs('inventory.*') ? 'active' : '' }}">
                     <i class="bi bi-boxes"></i> Inventory
+                </a>
+
+                <div class="nav-section-label">Reports</div>
+                <a href="{{ route('reports.weekly') }}" class="sidebar-link {{ request()->routeIs('reports.weekly*') ? 'active' : '' }}">
+                    <i class="bi bi-calendar-week"></i> Weekly Report
+                </a>
+                <a href="{{ route('reports.cross-check') }}" class="sidebar-link {{ request()->routeIs('reports.cross-check*') ? 'active' : '' }}">
+                    <i class="bi bi-clipboard-check"></i> Cross-Check Report
                 </a>
 
                 <div class="nav-section-label">Masters</div>
@@ -74,7 +88,7 @@
                     <i class="bi bi-lightning-charge-fill"></i>
                     <div>
                         <strong>Factory floor ready</strong>
-                        <span>Ruff, Complete, inventory, rates and payables in one place.</span>
+                        <span>Cutting, Ruff, Complete, Packing, damage, inventory and payables in one place.</span>
                     </div>
                 </div>
             </div>
@@ -98,6 +112,9 @@
                 </div>
 
                 <div class="topbar-right">
+                    <a href="{{ route('payments.create') }}" class="btn btn-primary btn-sm topbar-pay-shortcut" title="Cash Payment">
+                        <i class="bi bi-cash-stack"></i> <span>Cash Payment</span>
+                    </a>
                     <span class="topbar-date"><i class="bi bi-calendar3"></i> {{ now()->format('d M Y') }}</span>
                     <div class="topbar-avatar" title="Hashmi Brothers">HB</div>
                 </div>

@@ -2,6 +2,8 @@
     $itemId = $item['item_id'] ?? null;
     $sizes = $item['sizes'] ?? [];
     $rowNumber = is_numeric($index) ? ((int) $index + 1) : '__ROW__';
+    $isPackingRow = $isPacking ?? false;
+    $showAvailability = ($isComplete ?? false) || ($isRuff ?? false) || $isPackingRow;
 @endphp
 
 <div class="prod-row"
@@ -58,15 +60,27 @@
 
     <div class="size-grid">
         @foreach (\App\Models\ProductionEntryItem::SIZES as $size)
-            <div class="size-cell {{ in_array($size, \App\Models\ProductionEntryItem::PLUS_SIZES, true) ? 'size-plus' : '' }}">
-                <label for="size-{{ $index }}-{{ $size }}">{{ $size }}</label>
+            @php
+                $isStdSize = in_array($size, \App\Models\ProductionEntryItem::STD_SIZES, true);
+                $rawValue = $sizes[$size] ?? 0;
+                $displayValue = $rawValue > 0
+                    ? ($isStdSize ? format_dozen($rawValue) : (string) (int) round((float) $rawValue))
+                    : '';
+            @endphp
+            <div class="size-cell {{ $isStdSize ? 'size-std' : 'size-plus' }}">
+                <label for="size-{{ $index }}-{{ $size }}">
+                    {{ $size }}
+                    @if ($isStdSize)
+                        <span class="dz-tag" title="Enter in dozens (1 dozen = 12 pieces)">dz</span>
+                    @endif
+                </label>
                 <input type="number"
                        id="size-{{ $index }}-{{ $size }}"
                        name="items[{{ $index }}][size_{{ $size }}]"
-                       value="{{ (int) ($sizes[$size] ?? 0) ?: '' }}"
+                       value="{{ $displayValue }}"
                        class="size-input"
                        data-size="{{ $size }}"
-                       min="0" max="100000" step="1" inputmode="numeric"
+                       min="0" max="100000" step="{{ $isStdSize ? 'any' : '1' }}" inputmode="{{ $isStdSize ? 'decimal' : 'numeric' }}"
                        placeholder="0">
             </div>
         @endforeach
@@ -74,9 +88,9 @@
 
     <div class="row-summary">
         <div>
-            Std <strong data-std-qty>0</strong>
+            Std <strong data-std-dozens>0</strong> dz = <strong data-std-qty>0</strong> pcs
             <span class="mx-1">·</span>
-            Plus <strong data-plus-qty>0</strong>
+            Plus <strong data-plus-qty>0</strong> pcs
             <span class="mx-1">·</span>
             Total <strong data-total-qty>0</strong> pcs
         </div>
@@ -86,7 +100,7 @@
         </div>
     </div>
 
-    @if (($isComplete ?? false) || (($isRuff ?? false)))
+    @if ($showAvailability)
         <div class="mt-2" data-availability></div>
     @endif
 </div>

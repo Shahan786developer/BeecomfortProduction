@@ -56,8 +56,8 @@ class ColorController extends Controller
 
     public function destroy(Color $color)
     {
-        if ($color->productionItems()->exists()) {
-            return back()->with('error', 'This color has production records and cannot be deleted. Mark it inactive instead.');
+        if ($color->productionItems()->exists() || $color->damageItems()->exists()) {
+            return back()->with('error', 'This color has production or damage records and cannot be deleted. Mark it inactive instead.');
         }
 
         $color->delete();

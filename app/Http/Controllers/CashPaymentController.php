@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CashPaymentRequest;
 use App\Models\CashPayment;
 use App\Models\Employee;
+use App\Models\ProductionEntry;
 use App\Services\PaymentService;
 use Illuminate\Http\Request;
 
@@ -18,8 +19,7 @@ class CashPaymentController extends Controller
     public function index(Request $request)
     {
         $q = trim((string) $request->query('q', ''));
-        $from = $request->query('from');
-        $to = $request->query('to');
+        $dateFilter = resolve_date_filter($request);
 
         $query = CashPayment::query()
             ->with('employee')
@@ -31,9 +31,9 @@ class CashPaymentController extends Controller
                                 ->orWhere('cnic', 'like', "%{$q}%");
                         });
                 });
-            })
-            ->when($from, fn ($sub) => $sub->whereDate('payment_date', '>=', $from))
-            ->when($to, fn ($sub) => $sub->whereDate('payment_date', '<=', $to));
+            });
+
+        apply_date_filter($query, 'payment_date', $dateFilter['from'], $dateFilter['to']);
 
         $summary = [
             'count' => (clone $query)->count(),
@@ -46,7 +46,15 @@ class CashPaymentController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return view('payments.index', compact('payments', 'summary', 'q', 'from', 'to'));
+        return view('payments.index', [
+            'payments' => $payments,
+            'summary' => $summary,
+            'q' => $q,
+            'from' => $dateFilter['from'],
+            'to' => $dateFilter['to'],
+            'all' => $dateFilter['all'],
+            'isDefaultRange' => $dateFilter['is_default'],
+        ]);
     }
 
     public function create(Request $request)
@@ -67,11 +75,22 @@ class CashPaymentController extends Controller
             ->with('success', "Payment voucher {$payment->voucher_no} saved successfully.");
     }
 
-    public function show(CashPayment $payment)
+    public function show(Request $request, CashPayment $payment)
     {
         $payment->load('employee');
 
-        return view('payments.show', compact('payment'));
+        return view('payments.show', $this->workReportData($payment, $request) + compact('payment'));
+    }
+
+    /**
+     * Printable payment voucher with the employee's work report for the
+     * selected period (defaults to the 7 days ending on the payment date).
+     */
+    public function print(Request $request, CashPayment $payment)
+    {
+        $payment->load('employee');
+
+        return view('payments.print', $this->workReportData($payment, $request) + compact('payment'));
     }
 
     public function edit(CashPayment $payment)
@@ -110,6 +129,47 @@ class CashPaymentController extends Controller
         return redirect()
             ->route('payments.index')
             ->with('success', "Payment voucher {$payment->voucher_no} deleted and the ledger was updated.");
+    }
+
+    /**
+     * Production work done by this employee in the report window, used on the
+     * voucher page and its printable version.
+     */
+    private function workReportData(CashPayment $payment, Request $request): array
+    {
+        $defaultFrom = $payment->payment_date->copy()->subDays(6)->toDateString();
+        $defaultTo = $payment->payment_date->toDateString();
+        $dateFilter = resolve_date_filter($request, $defaultFrom, $defaultTo);
+
+        $query = ProductionEntry::query()
+            ->with(['process', 'items.article', 'items.color'])
+            ->where('employee_id', $payment->employee_id);
+
+        apply_date_filter($query, 'entry_date', $dateFilter['from'], $dateFilter['to']);
+
+        $entries = $query
+            ->orderByDesc('entry_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $summary = [
+            'entries' => $entries->count(),
+            'std_qty' => (int) $entries->sum('total_std_qty'),
+            'plus_qty' => (int) $entries->sum('total_plus_qty'),
+            'qty' => (int) $entries->sum('total_qty'),
+            'amount' => round((float) $entries->sum('total_amount'), 2),
+        ];
+
+        return [
+            'entries' => $entries,
+            'summary' => $summary,
+            'from' => $dateFilter['from'],
+            'to' => $dateFilter['to'],
+            'all' => $dateFilter['all'],
+            'isDefaultRange' => $dateFilter['is_default'],
+            'defaultFrom' => $defaultFrom,
+            'defaultTo' => $defaultTo,
+        ];
     }
 
     private function employeesQuery(?int $includeId = null)

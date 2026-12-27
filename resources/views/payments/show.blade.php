@@ -3,23 +3,41 @@
 @section('title', 'Payment Voucher')
 
 @section('content')
+    @php
+        $printParams = array_filter([
+            'from' => request('from'),
+            'to' => request('to'),
+            'all' => $all ? 1 : null,
+        ], fn ($value) => $value !== null && $value !== '');
+        $resetParams = array_filter(['q' => request('q')], fn ($value) => $value !== null && $value !== '');
+        $rangeLabel = $all
+            ? 'All work dates'
+            : (($from && $to)
+                ? display_date($from).' – '.display_date($to)
+                : ($from
+                    ? 'From '.display_date($from)
+                    : ($to ? 'Up to '.display_date($to) : 'All work dates')));
+    @endphp
+
     <div class="page-heading no-print">
         <div class="page-heading-icon"><i class="bi bi-receipt"></i></div>
         <div class="page-heading-text">
             <h1>Payment Voucher</h1>
-            <p>{{ $payment->voucher_no }} · {{ $payment->employee->name }}</p>
+            <p>{{ $payment->voucher_no }} · {{ $payment->employee->name }} · {{ display_date($payment->payment_date, 'd M Y') }}</p>
         </div>
         <div class="page-heading-actions">
-            <button type="button" class="btn btn-primary" data-print><i class="bi bi-printer"></i> Print</button>
+            <a href="{{ route('payments.print', array_merge(['payment' => $payment], $printParams)) }}" target="_blank" rel="noopener" class="btn btn-primary">
+                <i class="bi bi-printer"></i> Print Voucher & Work Report
+            </a>
             <a href="{{ route('payments.edit', $payment) }}" class="btn btn-light"><i class="bi bi-pencil"></i> Edit</a>
             <a href="{{ route('payments.create', ['employee_id' => $payment->employee_id]) }}" class="btn btn-light">
-                <i class="bi bi-plus-lg"></i> New Payment
+                <i class="bi bi-cash-stack"></i> New Payment
             </a>
             <a href="{{ route('payments.index') }}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Back</a>
         </div>
     </div>
 
-    <div class="voucher-wrap">
+    <div class="voucher-wrap mb-4">
         <div class="voucher-card">
             <div class="voucher-header">
                 <div class="voucher-brand">
@@ -93,12 +111,6 @@
                         <strong>Notes:</strong> {{ $payment->notes }}
                     </div>
                 @endif
-
-                <div class="signature-row">
-                    <div class="signature-line">Prepared By</div>
-                    <div class="signature-line">Employee Signature</div>
-                    <div class="signature-line">Authorized By</div>
-                </div>
             </div>
 
             <div class="voucher-footer">
@@ -106,22 +118,60 @@
                 <span>System generated voucher</span>
             </div>
         </div>
+    </div>
 
-        <div class="d-flex justify-content-between align-items-center mt-3 no-print">
-            <a href="{{ route('payments.index') }}" class="btn btn-light btn-sm"><i class="bi bi-arrow-left"></i> Back to Payments</a>
-            <div class="d-flex gap-2">
-                <a href="{{ route('ledgers.show', $payment->employee) }}" class="btn btn-light btn-sm">
-                    <i class="bi bi-journal-text"></i> Employee Ledger
-                </a>
-                <form method="POST" action="{{ route('payments.destroy', $payment) }}"
-                      data-confirm="Delete {{ $payment->voucher_no }}? The employee ledger will be updated.">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-sm btn-outline-danger">
-                        <i class="bi bi-trash3"></i> Delete Voucher
-                    </button>
-                </form>
+    <div class="table-card mb-4 no-print">
+        <div class="list-toolbar">
+            <form method="GET" action="{{ route('payments.show', $payment) }}" class="toolbar-form">
+                <span class="fw-semibold fs-7"><i class="bi bi-calendar-range me-1 text-primary"></i> Work report period</span>
+                <input type="date" name="from" value="{{ $from }}" class="form-control" style="max-width: 155px;" title="From date">
+                <input type="date" name="to" value="{{ $to }}" class="form-control" style="max-width: 155px;" title="To date">
+                @if ($all)
+                    <input type="hidden" name="all" value="1">
+                @endif
+                <button class="btn btn-light" type="submit"><i class="bi bi-funnel"></i> Filter</button>
+                @if ($all)
+                    <a href="{{ route('payments.show', $payment) }}" class="btn btn-light" title="Last 7 days">
+                        <i class="bi bi-calendar-week"></i> Last 7 Days
+                    </a>
+                @else
+                    <a href="{{ route('payments.show', array_merge(['payment' => $payment], ['all' => 1])) }}" class="btn btn-light" title="Show all work dates">
+                        <i class="bi bi-calendar3"></i> All Time
+                    </a>
+                @endif
+                @if (request()->filled('from') || request()->filled('to') || $all)
+                    <a href="{{ route('payments.show', $payment) }}" class="btn btn-light" title="Reset to last 7 days"><i class="bi bi-x-lg"></i></a>
+                @endif
+            </form>
+            <span class="badge-soft {{ $all ? 'badge-soft-slate' : 'badge-soft-blue' }}">
+                <i class="bi bi-calendar3"></i> {{ $rangeLabel }}
+                @if ($isDefaultRange) · last 7 days @endif
+            </span>
+        </div>
+    </div>
+
+    <div class="app-card">
+        <div class="card-body p-0">
+            <div class="p-3 p-lg-4">
+                @include('payments._work-report')
             </div>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mt-3 no-print">
+        <a href="{{ route('payments.index') }}" class="btn btn-light btn-sm"><i class="bi bi-arrow-left"></i> Back to Payments</a>
+        <div class="d-flex gap-2">
+            <a href="{{ route('ledgers.show', $payment->employee) }}" class="btn btn-light btn-sm">
+                <i class="bi bi-journal-text"></i> Employee Ledger
+            </a>
+            <form method="POST" action="{{ route('payments.destroy', $payment) }}"
+                  data-confirm="Delete {{ $payment->voucher_no }}? The employee ledger will be updated.">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-sm btn-outline-danger">
+                    <i class="bi bi-trash3"></i> Delete Voucher
+                </button>
+            </form>
         </div>
     </div>
 @endsection

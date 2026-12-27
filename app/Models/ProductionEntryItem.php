@@ -65,6 +65,34 @@ class ProductionEntryItem extends Model
         return $this->belongsTo(ProductionEntry::class, 'production_entry_id');
     }
 
+    /**
+     * Convert a form input value into stored pieces. Sizes 32-42 are entered
+     * in dozens (1 dozen = 12 pieces); sizes 44-50 are entered in pieces.
+     */
+    public static function piecesFromInput(string $size, mixed $value): int
+    {
+        $number = is_numeric($value) ? (float) $value : 0.0;
+        $number = max(0, $number);
+
+        if (in_array($size, self::STD_SIZES, true)) {
+            return (int) round($number * 12);
+        }
+
+        return (int) round($number);
+    }
+
+    /**
+     * Convert stored pieces back into the form value (dozens for 32-42).
+     */
+    public static function inputFromPieces(string $size, int $pieces): float|int
+    {
+        if (in_array($size, self::STD_SIZES, true)) {
+            return round($pieces / 12, 4);
+        }
+
+        return $pieces;
+    }
+
     public function article(): BelongsTo
     {
         return $this->belongsTo(Article::class);

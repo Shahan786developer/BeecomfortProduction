@@ -38,6 +38,11 @@ class Employee extends Model
         return $this->hasMany(CashPayment::class);
     }
 
+    public function damageEntries(): HasMany
+    {
+        return $this->hasMany(DamageEntry::class);
+    }
+
     public function ledgers(): HasMany
     {
         return $this->hasMany(EmployeeLedger::class);

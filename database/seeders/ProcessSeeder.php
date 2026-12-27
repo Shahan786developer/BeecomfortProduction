@@ -23,5 +23,10 @@ class ProcessSeeder extends Seeder
             ['slug' => 'complete'],
             ['name' => 'Complete', 'sort_order' => 2, 'is_active' => true]
         );
+
+        Process::updateOrCreate(
+            ['slug' => 'packing'],
+            ['name' => 'Packing', 'sort_order' => 3, 'is_active' => true]
+        );
     }
 }

@@ -68,22 +68,22 @@ class ProductionFlowTest extends TestCase
                     'color_id' => $this->color->id,
                     'rate_std' => 0,
                     'rate_plus' => 0,
-                    'size_32' => 24,
+                    'size_32' => 2,
                     'size_44' => 2,
                 ],
             ],
         ], $overrides);
     }
 
-    private function createRuff(int $std = 24, int $plus = 2): ProductionEntry
+    private function createRuff(int $stdPcs = 24, int $plusPcs = 2): ProductionEntry
     {
         $this->post(route('ruff.store'), $this->payload([
             'items' => [
                 [
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => $std,
-                    'size_44' => $plus,
+                    'size_32' => $stdPcs / 12,
+                    'size_44' => $plusPcs,
                 ],
             ],
         ]))->assertSessionHasNoErrors();
@@ -118,7 +118,7 @@ class ProductionFlowTest extends TestCase
                 [
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 25,
+                    'size_32' => 25 / 12,
                 ],
             ],
         ]))->assertSessionHasErrors('items');
@@ -135,7 +135,7 @@ class ProductionFlowTest extends TestCase
                 [
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 10,
+                    'size_32' => 10 / 12,
                 ],
             ],
         ]))->assertSessionHasNoErrors();
@@ -173,7 +173,7 @@ class ProductionFlowTest extends TestCase
                 [
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 10,
+                    'size_32' => 10 / 12,
                 ],
             ],
         ]))->assertSessionHasNoErrors();
@@ -184,7 +184,7 @@ class ProductionFlowTest extends TestCase
                     'item_id' => $ruffEntry->items()->first()->id,
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 9,
+                    'size_32' => 9 / 12,
                 ],
             ],
         ]))->assertSessionHasErrors('items');
@@ -197,7 +197,7 @@ class ProductionFlowTest extends TestCase
                     'item_id' => $ruffEntry->items()->first()->id,
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 10,
+                    'size_32' => 10 / 12,
                 ],
             ],
         ]))->assertSessionHasNoErrors();
@@ -236,7 +236,7 @@ class ProductionFlowTest extends TestCase
                 [
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 10,
+                    'size_32' => 10 / 12,
                 ],
             ],
         ]))->assertSessionHasNoErrors();
@@ -279,7 +279,7 @@ class ProductionFlowTest extends TestCase
                 [
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 10,
+                    'size_32' => 10 / 12,
                 ],
             ],
         ]))->assertSessionHasNoErrors();
@@ -291,7 +291,7 @@ class ProductionFlowTest extends TestCase
                 [
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 25,
+                    'size_32' => 25 / 12,
                 ],
             ],
         ]))->assertSessionHasErrors('items');
@@ -301,7 +301,7 @@ class ProductionFlowTest extends TestCase
                 [
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 24,
+                    'size_32' => 2,
                 ],
             ],
         ]))->assertSessionHasNoErrors();
@@ -366,7 +366,7 @@ class ProductionFlowTest extends TestCase
                     'item_id' => $ruffEntry->items()->first()->id,
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 10,
+                    'size_32' => 10 / 12,
                 ],
             ],
         ]))->assertSessionHasNoErrors();
@@ -390,7 +390,7 @@ class ProductionFlowTest extends TestCase
                     'item_id' => $ruffEntry->items()->first()->id,
                     'article_id' => $otherArticle->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 10,
+                    'size_32' => 10 / 12,
                 ],
             ],
         ]))->assertSessionHasNoErrors();
@@ -418,7 +418,7 @@ class ProductionFlowTest extends TestCase
         $item = [
             'article_id' => $this->article->id,
             'color_id' => $this->color->id,
-            'size_32' => 5,
+            'size_32' => 5 / 12,
         ];
 
         $this->post(route('ruff.store'), $this->payload([
@@ -445,7 +445,7 @@ class ProductionFlowTest extends TestCase
                         'item_id' => $ruffEntry->items()->first()->id,
                         'article_id' => $this->article->id,
                         'color_id' => $this->color->id,
-                        'size_32' => 10,
+                        'size_32' => 10 / 12,
                     ],
                 ],
             ]))
@@ -490,7 +490,7 @@ class ProductionFlowTest extends TestCase
                     'item_id' => $ruffEntry->items()->first()->id,
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 10,
+                    'size_32' => 10 / 12,
                 ],
             ],
         ]))->assertSessionHasNoErrors();
@@ -515,7 +515,7 @@ class ProductionFlowTest extends TestCase
                 [
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 10,
+                    'size_32' => 10 / 12,
                 ],
             ],
         ]))->assertSessionHasNoErrors();
@@ -582,7 +582,7 @@ class ProductionFlowTest extends TestCase
                 [
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 10,
+                    'size_32' => 10 / 12,
                     'size_44' => 2,
                 ],
             ],
@@ -617,7 +617,7 @@ class ProductionFlowTest extends TestCase
                 [
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 10,
+                    'size_32' => 10 / 12,
                 ],
             ],
         ]))->assertSessionHasNoErrors();
@@ -634,7 +634,7 @@ class ProductionFlowTest extends TestCase
                     'item_id' => $item->id,
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 6,
+                    'size_32' => 6 / 12,
                 ],
             ],
         ]))->assertSessionHasNoErrors();
@@ -661,7 +661,7 @@ class ProductionFlowTest extends TestCase
                 [
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 5,
+                    'size_32' => 5 / 12,
                 ],
             ],
         ]))->assertSessionHasNoErrors();
@@ -685,7 +685,7 @@ class ProductionFlowTest extends TestCase
                 [
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 10,
+                    'size_32' => 10 / 12,
                 ],
             ],
         ]))->assertSessionHasNoErrors();

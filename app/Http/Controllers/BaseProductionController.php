@@ -33,13 +33,14 @@ abstract class BaseProductionController extends Controller
     public function index(Request $request)
     {
         $process = $this->process();
+        $dateFilter = resolve_date_filter($request);
 
         $query = ProductionEntry::query()
             ->with('employee')
             ->withCount('items')
             ->where('process_id', $process->id);
 
-        $this->applyFilters($query, $request);
+        $this->applyFilters($query, $request, $dateFilter['from'], $dateFilter['to']);
 
         $summary = [
             'entries' => (clone $query)->count(),
@@ -53,7 +54,15 @@ abstract class BaseProductionController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return view('production.index', compact('process', 'entries', 'summary'));
+        return view('production.index', [
+            'process' => $process,
+            'entries' => $entries,
+            'summary' => $summary,
+            'from' => $dateFilter['from'],
+            'to' => $dateFilter['to'],
+            'all' => $dateFilter['all'],
+            'isDefaultRange' => $dateFilter['is_default'],
+        ]);
     }
 
     public function create()
@@ -110,12 +119,21 @@ abstract class BaseProductionController extends Controller
             ->with('success', "Entry {$entry->voucher_no} deleted and the employee ledger was updated.");
     }
 
+    public function printEntry(ProductionEntry $entry)
+    {
+        $process = $this->process();
+        $this->ensureProcess($entry, $process);
+        $entry->load(['employee', 'items.article', 'items.color', 'process']);
+
+        return view('production.print', compact('process', 'entry'));
+    }
+
     protected function ensureProcess(ProductionEntry $entry, Process $process): void
     {
         abort_unless($entry->process_id === $process->id, 404);
     }
 
-    protected function applyFilters($query, Request $request): void
+    protected function applyFilters($query, Request $request, ?string $from = null, ?string $to = null): void
     {
         $q = trim((string) $request->query('q', ''));
 
@@ -129,8 +147,7 @@ abstract class BaseProductionController extends Controller
             });
         });
 
-        $query->when($request->filled('from'), fn ($sub) => $sub->whereDate('entry_date', '>=', $request->query('from')));
-        $query->when($request->filled('to'), fn ($sub) => $sub->whereDate('entry_date', '<=', $request->query('to')));
+        apply_date_filter($query, 'entry_date', $from, $to);
     }
 
     protected function formData(Process $process, ?ProductionEntry $entry = null): array
@@ -186,40 +203,10 @@ abstract class BaseProductionController extends Controller
             ->all();
 
         $matrix = $this->inventoryService->matrix($entry?->id);
+        // The matrix already excludes this entry while editing, so every
+        // availability value includes its own saved quantity (the maximum
+        // editable amount for that stage) without adding it twice.
         $availability = $this->inventoryService->forJs($matrix);
-
-        // When editing a Complete or Ruff entry, the matrix excludes it.
-        // Add its own saved quantities back so the form shows the maximum
-        // editable amount for that stage.
-        if ($entry && in_array($process->slug, ['complete', 'ruff'], true)) {
-            foreach ($entry->items as $item) {
-                $articleKey = (string) $item->article_id;
-                $colorKey = (string) $item->color_id;
-
-                if (! isset($availability[$articleKey][$colorKey])) {
-                    $availability[$articleKey][$colorKey] = [
-                        'total' => 0,
-                        'ruff_total' => 0,
-                        'complete_total' => 0,
-                        'cutting_total' => 0,
-                        'sizes' => array_fill_keys(ProductionEntryItem::SIZES, 0),
-                        'cutting_sizes' => array_fill_keys(ProductionEntryItem::SIZES, 0),
-                    ];
-                }
-
-                foreach (ProductionEntryItem::SIZES as $size) {
-                    $qty = (int) $item->{'size_'.$size};
-
-                    if ($process->slug === 'ruff') {
-                        $availability[$articleKey][$colorKey]['cutting_sizes'][$size] += $qty;
-                        $availability[$articleKey][$colorKey]['cutting_total'] += $qty;
-                    } else {
-                        $availability[$articleKey][$colorKey]['sizes'][$size] += $qty;
-                        $availability[$articleKey][$colorKey]['total'] += $qty;
-                    }
-                }
-            }
-        }
 
         $remainingByArticle = [];
         foreach ($matrix as $row) {
@@ -250,6 +237,7 @@ abstract class BaseProductionController extends Controller
             'employeeData' => $employeeData,
             'isComplete' => $process->slug === 'complete',
             'isRuff' => $process->slug === 'ruff',
+            'isPacking' => $process->slug === 'packing',
         ];
     }
 
@@ -262,7 +250,8 @@ abstract class BaseProductionController extends Controller
             return collect($oldItems)->values()->map(function ($item) use ($existingItems) {
                 $sizes = [];
                 foreach (ProductionEntryItem::SIZES as $size) {
-                    $sizes[$size] = max(0, (int) ($item['size_'.$size] ?? 0));
+                    $value = $item['size_'.$size] ?? 0;
+                    $sizes[$size] = is_numeric($value) ? max(0, (float) $value) : 0;
                 }
 
                 $itemId = $item['item_id'] ?? null;
@@ -290,7 +279,8 @@ abstract class BaseProductionController extends Controller
             return $entry->items->map(function (ProductionEntryItem $item) {
                 $sizes = [];
                 foreach (ProductionEntryItem::SIZES as $size) {
-                    $sizes[$size] = (int) $item->{'size_'.$size};
+                    // Stored quantities are pieces; form sizes 32-42 are shown in dozens.
+                    $sizes[$size] = ProductionEntryItem::inputFromPieces($size, (int) $item->{'size_'.$size});
                 }
 
                 return [

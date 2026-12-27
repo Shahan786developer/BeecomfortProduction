@@ -28,7 +28,9 @@ class ProductionEntryRequest extends FormRequest
         ];
 
         foreach (ProductionEntryItem::SIZES as $size) {
-            $rules['items.*.size_'.$size] = ['nullable', 'integer', 'min:0', 'max:100000'];
+            $rules['items.*.size_'.$size] = in_array($size, ProductionEntryItem::STD_SIZES, true)
+                ? ['nullable', 'numeric', 'min:0', 'max:100000']
+                : ['nullable', 'integer', 'min:0', 'max:100000'];
         }
 
         return $rules;
@@ -59,7 +61,7 @@ class ProductionEntryRequest extends FormRequest
                 foreach ($items as $index => $item) {
                     $total = 0;
                     foreach (ProductionEntryItem::SIZES as $size) {
-                        $total += (int) ($item['size_'.$size] ?? 0);
+                        $total += ProductionEntryItem::piecesFromInput($size, $item['size_'.$size] ?? 0);
                     }
 
                     if ($total <= 0) {

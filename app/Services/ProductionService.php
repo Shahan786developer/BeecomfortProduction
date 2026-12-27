@@ -34,6 +34,10 @@ class ProductionService
                 $this->assertAvailability($items);
             }
 
+            if ($process->slug === 'packing') {
+                $this->assertPackingAvailable($items);
+            }
+
             $totals = $this->totals($items);
 
             $entry = ProductionEntry::create([
@@ -69,10 +73,15 @@ class ProductionService
 
             if ($entry->process->slug === 'complete') {
                 $this->assertAvailability($items, $entry->id);
+                $this->assertCompleteCoversPackingAndDamage($entry, $items);
             }
 
             if ($entry->process->slug === 'cutting') {
                 $this->assertCuttingCoversRuff($items, $entry->id);
+            }
+
+            if ($entry->process->slug === 'packing') {
+                $this->assertPackingAvailable($items, $entry->id);
             }
 
             $totals = $this->totals($items);
@@ -106,6 +115,10 @@ class ProductionService
 
             if ($entry->process->slug === 'cutting') {
                 $this->assertCuttingCoversRuff([], $entry->id);
+            }
+
+            if ($entry->process->slug === 'complete') {
+                $this->assertCompleteDeleteAllowed($entry);
             }
 
             EmployeeLedger::query()
@@ -182,7 +195,9 @@ class ProductionService
             $plusQty = 0;
 
             foreach (ProductionEntryItem::SIZES as $size) {
-                $qty = max(0, (int) ($item['size_'.$size] ?? 0));
+                // Sizes 32-42 are entered in dozens (x12 pieces); sizes
+                // 44-50 are entered directly in pieces.
+                $qty = ProductionEntryItem::piecesFromInput($size, $item['size_'.$size] ?? 0);
                 $sizes['size_'.$size] = $qty;
 
                 if (in_array($size, ProductionEntryItem::STD_SIZES, true)) {
@@ -330,6 +345,97 @@ class ProductionService
                 if ($requested > $available) {
                     throw ValidationException::withMessages([
                         'items' => "Only {$available} pcs of {$article->name} ({$color->name}, size {$size}) are available to complete. You entered {$requested}.",
+                    ]);
+                }
+            }
+        }
+    }
+
+    private function assertPackingAvailable(array $items, ?int $excludeEntryId = null): void
+    {
+        $matrix = $this->inventory->matrix($excludeEntryId);
+
+        foreach ($items as $item) {
+            $row = $matrix[$item['article_id'].'-'.$item['color_id']] ?? null;
+            $article = Article::find($item['article_id']);
+            $color = Color::find($item['color_id']);
+
+            foreach (ProductionEntryItem::SIZES as $size) {
+                $requested = (int) $item['size_'.$size];
+
+                if ($requested <= 0) {
+                    continue;
+                }
+
+                $available = $row ? max(0, (int) $row['packing_available'][$size]) : 0;
+
+                if ($requested > $available) {
+                    throw ValidationException::withMessages([
+                        'items' => "Only {$available} pcs of {$article->name} ({$color->name}, size {$size}) are available to pack. You entered {$requested}.",
+                    ]);
+                }
+            }
+        }
+    }
+
+    private function assertCompleteCoversPackingAndDamage(ProductionEntry $entry, array $newItems): void
+    {
+        $newMap = [];
+        foreach ($newItems as $item) {
+            $newMap[$item['article_id'].'-'.$item['color_id']] = $item;
+        }
+
+        $relevantKeys = $entry->items
+            ->map(fn (ProductionEntryItem $item) => $item->article_id.'-'.$item->color_id)
+            ->merge(array_keys($newMap))
+            ->unique();
+
+        // Matrix excluding this Complete entry still contains every other
+        // Complete entry, plus all Packing and Damage quantities.
+        $matrix = $this->inventory->matrix($entry->id);
+
+        foreach ($relevantKeys as $key) {
+            $row = $matrix[$key] ?? null;
+
+            if (! $row) {
+                continue;
+            }
+
+            foreach (ProductionEntryItem::SIZES as $size) {
+                $requiredTotal = (int) $row['packing'][$size] + (int) $row['damage'][$size];
+                $otherComplete = (int) $row['complete'][$size];
+                $neededFromThisEntry = max(0, $requiredTotal - $otherComplete);
+                $newQty = isset($newMap[$key]) ? (int) $newMap[$key]['size_'.$size] : 0;
+
+                if ($newQty < $neededFromThisEntry) {
+                    throw ValidationException::withMessages([
+                        'items' => "You must keep at least {$neededFromThisEntry} pcs of {$row['article']} ({$row['color']}, size {$size}) in this Complete entry because that quantity is already packed or marked damaged.",
+                    ]);
+                }
+            }
+        }
+    }
+
+    private function assertCompleteDeleteAllowed(ProductionEntry $entry): void
+    {
+        // Matrix excluding this Complete entry; check whether the remaining
+        // Complete pieces still cover everything packed or damaged.
+        $matrix = $this->inventory->matrix($entry->id);
+
+        foreach ($entry->items as $item) {
+            $row = $matrix[$item->article_id.'-'.$item->color_id] ?? null;
+
+            if (! $row) {
+                continue;
+            }
+
+            foreach (ProductionEntryItem::SIZES as $size) {
+                $required = (int) $row['packing'][$size] + (int) $row['damage'][$size];
+                $remainingComplete = (int) $row['complete'][$size];
+
+                if ($remainingComplete < $required) {
+                    throw ValidationException::withMessages([
+                        'delete' => "Cannot delete this Complete entry because {$row['article']} ({$row['color']}, size {$size}) already has packed or damaged pieces. Remove those Packing/Damage entries first.",
                     ]);
                 }
             }

@@ -3,17 +3,35 @@
 @section('title', $process->name . ' Production')
 
 @section('content')
+    @php
+        $processIcon = match ($process->slug) {
+            'complete' => 'bi-check2-circle',
+            'packing' => 'bi-box-seam',
+            default => 'bi-scissors',
+        };
+        $resetParams = array_filter(['q' => request('q')], fn ($value) => $value !== null && $value !== '');
+        $rangeLabel = $all
+            ? 'All dates'
+            : (($from && $to)
+                ? display_date($from).' – '.display_date($to)
+                : ($from
+                    ? 'From '.display_date($from)
+                    : ($to ? 'Up to '.display_date($to) : 'All dates')));
+    @endphp
+
     <div class="page-heading">
         <div class="page-heading-icon">
-            <i class="bi {{ $process->slug === 'complete' ? 'bi-check2-circle' : 'bi-scissors' }}"></i>
+            <i class="bi {{ $processIcon }}"></i>
         </div>
         <div class="page-heading-text">
             <h1>{{ $process->name }} Production</h1>
             <p>
                 @if ($process->slug === 'cutting')
-                    Record pieces cut in the Cutting process.
+                    Record pieces cut in the Cutting process. Sizes 32–42 are entered in dozens.
                 @elseif ($process->slug === 'ruff')
-                    Record pieces produced in the Ruff process.
+                    Record pieces produced in the Ruff process. Sizes 32–42 are entered in dozens.
+                @elseif ($process->slug === 'packing')
+                    Record packed pieces. Quantities cannot exceed Complete minus damaged and already packed pieces.
                 @else
                     Record completed pieces; quantities are deducted from Ruff remaining and added to Inventory.
                 @endif
@@ -23,6 +41,11 @@
             @if ($process->slug === 'complete')
                 <a href="{{ route('inventory.index') }}" class="btn btn-light">
                     <i class="bi bi-boxes"></i> View Inventory
+                </a>
+            @endif
+            @if ($process->slug === 'packing')
+                <a href="{{ route('reports.cross-check') }}" class="btn btn-light">
+                    <i class="bi bi-clipboard-check"></i> Cross-check Report
                 </a>
             @endif
             <a href="{{ route($process->slug . '.create') }}" class="btn btn-primary">
@@ -53,23 +76,41 @@
                     <i class="bi bi-search"></i>
                     <input type="text" name="q" value="{{ request('q') }}" class="form-control" placeholder="Search voucher or employee…">
                 </div>
-                <input type="date" name="from" value="{{ request('from') }}" class="form-control" style="max-width: 155px;" title="From date">
-                <input type="date" name="to" value="{{ request('to') }}" class="form-control" style="max-width: 155px;" title="To date">
+                <input type="date" name="from" value="{{ $from }}" class="form-control" style="max-width: 155px;" title="From date">
+                <input type="date" name="to" value="{{ $to }}" class="form-control" style="max-width: 155px;" title="To date">
+                @if ($all)
+                    <input type="hidden" name="all" value="1">
+                @endif
                 <button class="btn btn-light" type="submit"><i class="bi bi-funnel"></i> Filter</button>
-                @if (request()->filled('q') || request()->filled('from') || request()->filled('to'))
-                    <a href="{{ route($process->slug . '.index') }}" class="btn btn-light" title="Clear filters"><i class="bi bi-x-lg"></i></a>
+                @if ($all)
+                    <a href="{{ route($process->slug . '.index', $resetParams) }}" class="btn btn-light" title="Show last 7 days">
+                        <i class="bi bi-calendar-week"></i> Last 7 Days
+                    </a>
+                @else
+                    <a href="{{ route($process->slug . '.index', array_merge($resetParams, ['all' => 1])) }}" class="btn btn-light" title="Show all dates">
+                        <i class="bi bi-calendar3"></i> All Time
+                    </a>
+                @endif
+                @if (request()->filled('q') || request()->filled('from') || request()->filled('to') || $all)
+                    <a href="{{ route($process->slug . '.index') }}" class="btn btn-light" title="Reset filters"><i class="bi bi-x-lg"></i></a>
                 @endif
             </form>
-            <span class="text-muted fs-7">{{ $entries->total() }} entr{{ $entries->total() === 1 ? 'y' : 'ies' }}</span>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="badge-soft {{ $all ? 'badge-soft-slate' : 'badge-soft-blue' }}">
+                    <i class="bi bi-calendar3"></i> {{ $rangeLabel }}
+                    @if ($isDefaultRange) · last 7 days @endif
+                </span>
+                <span class="text-muted fs-7">{{ $entries->total() }} entr{{ $entries->total() === 1 ? 'y' : 'ies' }}</span>
+            </div>
         </div>
 
         @if ($entries->isEmpty())
             <div class="empty-state">
                 <div class="empty-icon">
-                    <i class="bi {{ $process->slug === 'complete' ? 'bi-check2-circle' : 'bi-scissors' }}"></i>
+                    <i class="bi {{ $processIcon }}"></i>
                 </div>
                 <h5>No {{ strtolower($process->name) }} entries found</h5>
-                <p>{{ request()->filled('q') || request()->filled('from') || request()->filled('to') ? 'Try different filters.' : 'Create the first entry for this process.' }}</p>
+                <p>{{ request()->filled('q') || request()->filled('from') || request()->filled('to') || $all ? 'Try different filters or switch to All Time.' : 'Create the first entry for this process in the last 7 days.' }}</p>
                 <a href="{{ route($process->slug . '.create') }}" class="btn btn-primary btn-sm">
                     <i class="bi bi-plus-lg"></i> New Entry
                 </a>
@@ -113,6 +154,10 @@
                                 <td class="text-end money fw-semibold">{{ money($entry->total_amount) }}</td>
                                 <td>
                                     <div class="table-actions">
+                                        <a href="{{ route($process->slug . '.print', $entry) }}" target="_blank" rel="noopener"
+                                           class="btn btn-sm btn-light btn-icon" title="Print entry">
+                                            <i class="bi bi-printer"></i>
+                                        </a>
                                         <a href="{{ route($process->slug . '.edit', $entry) }}" class="btn btn-sm btn-light btn-icon" title="Edit">
                                             <i class="bi bi-pencil"></i>
                                         </a>

@@ -21,7 +21,9 @@
         const employeeData = config.employeeData || {};
         const isComplete = !!config.isComplete;
         const isRuff = !!config.isRuff;
+        const isPacking = !!config.isPacking;
         const isEdit = !!config.isEdit;
+        const hasAvailability = isComplete || isRuff || isPacking;
 
         const STD_SIZES = ['32', '34', '36', '38', '40', '42'];
         const PLUS_SIZES = ['44', '46', '48', '50'];
@@ -39,10 +41,28 @@
             return;
         }
 
-        function qty(value) {
-            const number = parseInt(value, 10);
+        // Parses a positive number from a size input (supports decimals for dozens).
+        function num(value) {
+            const number = parseFloat(value);
 
             return Number.isFinite(number) && number > 0 ? number : 0;
+        }
+
+        // Sizes 32-42 are entered in dozens (x12 pieces); sizes 44-50 are pieces.
+        function piecesForSize(size, value) {
+            const number = num(value);
+
+            if (STD_SIZES.indexOf(size) !== -1) {
+                return Math.round(number * 12);
+            }
+
+            return Math.round(number);
+        }
+
+        function formatDozens(value) {
+            const rounded = Math.round((Number(value) || 0) * 10000) / 10000;
+
+            return String(rounded);
         }
 
         function money(value) {
@@ -145,8 +165,47 @@
                 : null;
         }
 
+        function availabilityConfig() {
+            if (isComplete) {
+                return {
+                    key: 'sizes',
+                    totalKey: 'total',
+                    label: 'Ruff remaining',
+                    editLabel: 'Ruff available for this entry',
+                    hint: 'Ruff remaining quantities',
+                    warning: 'Ruff remaining',
+                    missing: 'No Ruff production found for this article and color.',
+                    verb: 'complete',
+                };
+            }
+
+            if (isPacking) {
+                return {
+                    key: 'packing_sizes',
+                    totalKey: 'packing_total',
+                    label: 'Available to pack (Complete − Damaged − Packed)',
+                    editLabel: 'Available to pack for this entry',
+                    hint: 'available to pack quantities',
+                    warning: 'available to pack',
+                    missing: 'No completed pieces found for this article and color.',
+                    verb: 'pack',
+                };
+            }
+
+            return {
+                key: 'cutting_sizes',
+                totalKey: 'cutting_total',
+                label: 'Cutting remaining',
+                editLabel: 'Cutting available for this entry',
+                hint: 'Cutting remaining quantities',
+                warning: 'Cutting available',
+                missing: 'No Cutting production found for this article and color.',
+                verb: 'cut',
+            };
+        }
+
         function renderAvailability(row) {
-            if (!isComplete && !isRuff) {
+            if (!hasAvailability) {
                 return;
             }
 
@@ -155,68 +214,68 @@
                 return;
             }
 
+            const cfg = availabilityConfig();
             const articleSelect = selectIn(row, '[data-article]');
             const colorSelect = selectIn(row, '[data-color]');
 
             if (!articleSelect || !articleSelect.value || !colorSelect || !colorSelect.value) {
-                box.innerHTML = '<div class="text-muted fs-8"><i class="bi bi-info-circle"></i> Select article and color to see ' +
-                    (isComplete ? 'Ruff remaining quantities' : 'Cutting remaining quantities') + '.</div>';
+                box.innerHTML = '<div class="text-muted fs-8"><i class="bi bi-info-circle"></i> Select article and color to see ' + cfg.hint + '.</div>';
                 return;
             }
 
             const data = getAvailability(row);
 
             if (!data) {
-                box.innerHTML = '<div class="availability-warning"><i class="bi bi-exclamation-triangle"></i> No production found for this article and color.</div>';
+                box.innerHTML = '<div class="availability-warning"><i class="bi bi-exclamation-triangle"></i> ' + cfg.missing + '</div>';
                 return;
             }
 
-            const sizes = isComplete ? data.sizes : data.cutting_sizes;
-            const sizeTotal = isComplete ? data.total : data.cutting_total;
-
+            const sizes = data[cfg.key] || {};
+            const sizeTotal = Number(data[cfg.totalKey]) || 0;
             const chips = ALL_SIZES.map(function (size) {
-                const value = Number((sizes && sizes[size]) || 0);
+                const value = Number(sizes[size] || 0);
                 const className = value <= 0 ? 'zero' : (value <= 5 ? 'low' : '');
 
                 return '<span class="avail-chip ' + className + '"><b>' + size + '</b> · ' + value + '</span>';
             }).join('');
 
-            const label = isEdit
-                ? (isComplete ? 'Ruff available for this entry' : 'Cutting available for this entry')
-                : (isComplete ? 'Ruff remaining' : 'Cutting remaining');
+            const label = isEdit ? cfg.editLabel : cfg.label;
 
             box.innerHTML =
                 '<div class="availability-panel">' +
                     '<div class="avail-head"><span><i class="bi bi-boxes"></i> ' + label + '</span><strong>' +
-                        (Number(sizeTotal) || 0) + ' pcs</strong></div>' +
+                        sizeTotal + ' pcs</strong></div>' +
                     '<div class="avail-sizes">' + chips + '</div>' +
                 '</div>';
         }
 
         function calculateRow(row) {
             const rate = getRate(row);
-            let stdQty = 0;
+            let stdPieces = 0;
             let plusQty = 0;
 
             STD_SIZES.forEach(function (size) {
                 const input = selectIn(row, '[data-size="' + size + '"]');
-                stdQty += qty(input ? input.value : 0);
+                stdPieces += piecesForSize(size, input ? input.value : 0);
             });
 
             PLUS_SIZES.forEach(function (size) {
                 const input = selectIn(row, '[data-size="' + size + '"]');
-                plusQty += qty(input ? input.value : 0);
+                plusQty += piecesForSize(size, input ? input.value : 0);
             });
 
-            const totalQty = stdQty + plusQty;
-            const amount = rate ? (stdQty * rate.std) + (plusQty * rate.plus) : 0;
+            const stdDozens = stdPieces / 12;
+            const totalQty = stdPieces + plusQty;
+            const amount = rate ? (stdPieces * rate.std) + (plusQty * rate.plus) : 0;
 
             const stdOut = selectIn(row, '[data-std-qty]');
+            const stdDozensOut = selectIn(row, '[data-std-dozens]');
             const plusOut = selectIn(row, '[data-plus-qty]');
             const totalOut = selectIn(row, '[data-total-qty]');
             const amountOut = selectIn(row, '[data-row-amount]');
 
-            if (stdOut) stdOut.textContent = stdQty;
+            if (stdOut) stdOut.textContent = stdPieces;
+            if (stdDozensOut) stdDozensOut.textContent = formatDozens(stdDozens);
             if (plusOut) plusOut.textContent = plusQty;
             if (totalOut) totalOut.textContent = totalQty;
             if (amountOut) amountOut.textContent = money(amount);
@@ -237,10 +296,11 @@
                     : 'Select article and color';
             }
 
-            if (isComplete || isRuff) {
+            if (hasAvailability) {
+                const cfg = availabilityConfig();
                 const hasSelection = articleSelect && articleSelect.value && colorSelect && colorSelect.value;
                 const data = hasSelection ? getAvailability(row) : null;
-                const availSizes = isComplete ? (data ? data.sizes : null) : (data ? data.cutting_sizes : null);
+                const availSizes = data ? data[cfg.key] : null;
                 let over = false;
 
                 ALL_SIZES.forEach(function (size) {
@@ -249,9 +309,9 @@
                         return;
                     }
 
-                    const value = qty(input.value);
-                    const max = availSizes ? Number((availSizes[size]) || 0) : 0;
-                    const isOver = hasSelection && value > max;
+                    const pieces = piecesForSize(size, input.value);
+                    const max = availSizes ? Number(availSizes[size] || 0) : 0;
+                    const isOver = hasSelection && pieces > max;
 
                     input.classList.toggle('is-invalid', isOver);
                     if (isOver) {
@@ -263,12 +323,12 @@
                 if (warning) {
                     warning.classList.toggle('d-none', !over);
                     warning.innerHTML = over
-                        ? '<i class="bi bi-exclamation-triangle"></i> Exceeds ' + (isComplete ? 'Ruff remaining' : 'Cutting available')
+                        ? '<i class="bi bi-exclamation-triangle"></i> Exceeds ' + cfg.warning
                         : '';
                 }
             }
 
-            return { std: stdQty, plus: plusQty, total: totalQty, amount: amount };
+            return { std: stdPieces, plus: plusQty, total: totalQty, amount: amount };
         }
 
         function updateTotals() {
@@ -471,6 +531,7 @@
             const errors = [];
             const list = rows();
             const seen = {};
+            const cfg = availabilityConfig();
 
             if (!employeeSelect || !employeeSelect.value) {
                 errors.push('Select the employee who did this work.');
@@ -490,7 +551,7 @@
 
                 ALL_SIZES.forEach(function (size) {
                     const input = selectIn(row, '[data-size="' + size + '"]');
-                    total += qty(input ? input.value : 0);
+                    total += piecesForSize(size, input ? input.value : 0);
                 });
 
                 if (!articleId) {
@@ -519,22 +580,27 @@
                     }
                 }
 
-                if ((isComplete || isRuff) && articleId && colorId) {
+                if (hasAvailability && articleId && colorId) {
                     const data = getAvailability(row);
-                    const availSizes = isComplete ? (data ? data.sizes : null) : (data ? data.cutting_sizes : null);
+                    const availSizes = data ? data[cfg.key] : null;
 
                     ALL_SIZES.forEach(function (size) {
                         const input = selectIn(row, '[data-size="' + size + '"]');
-                        const value = qty(input ? input.value : 0);
+                        const pieces = piecesForSize(size, input ? input.value : 0);
 
-                        if (value <= 0) {
+                        if (pieces <= 0) {
                             return;
                         }
 
-                        const max = availSizes ? Number((availSizes[size]) || 0) : 0;
+                        const max = availSizes ? Number(availSizes[size] || 0) : 0;
 
-                        if (value > max) {
-                            errors.push('Row ' + rowNumber + ': size ' + size + ' has only ' + max + ' pcs available to ' + (isComplete ? 'complete' : 'cut') + '.');
+                        if (pieces > max) {
+                            const entered = num(input ? input.value : 0);
+                            const detail = STD_SIZES.indexOf(size) !== -1
+                                ? ' (' + entered + ' dz = ' + pieces + ' pcs)'
+                                : '';
+
+                            errors.push('Row ' + rowNumber + ': size ' + size + ' has only ' + max + ' pcs available to ' + cfg.verb + detail + '.');
                         }
                     });
                 }

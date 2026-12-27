@@ -7,9 +7,12 @@
         <div class="page-heading-icon"><i class="bi bi-boxes"></i></div>
         <div class="page-heading-text">
             <h1>Inventory</h1>
-            <p>Finished goods received from Complete Production, plus Ruff work still in process.</p>
+            <p>Finished goods from Complete Production, minus packed and damaged pieces, plus work still in process.</p>
         </div>
         <div class="page-heading-actions">
+            <a href="{{ route('reports.cross-check') }}" class="btn btn-light">
+                <i class="bi bi-clipboard-check"></i> Cross-check Report
+            </a>
             <a href="{{ route('complete.create') }}" class="btn btn-primary">
                 <i class="bi bi-plus-lg"></i> New Complete Entry
             </a>
@@ -22,8 +25,8 @@
     <div class="inventory-note">
         <i class="bi bi-info-circle-fill"></i>
         <span>
-            Stock is updated automatically from Complete Production. Saving a Complete entry adds pieces to inventory;
-            editing or deleting that entry updates the stock immediately.
+            Stock is updated automatically. Complete Production adds finished pieces; Packing and Damage Products deduct them.
+            Available stock = Complete − Packed − Damaged.
         </span>
     </div>
 
@@ -103,19 +106,22 @@
                                 </td>
                                 <td class="text-end">
                                     <span class="badge-soft badge-soft-success">
-                                        {{ format_qty($row['complete_total']) }} pcs
+                                        {{ format_qty($row['stock_total']) }} pcs
                                     </span>
+                                    <div class="text-muted fs-8 mt-1">
+                                        Complete {{ format_qty($row['complete_total']) }} · Packed {{ format_qty($row['packing_total']) }} · Damage {{ format_qty($row['damage_total']) }}
+                                    </div>
                                 </td>
                                 <td>
                                     <div class="avail-sizes">
-                                        @foreach ($row['complete'] as $size => $qty)
+                                        @foreach ($row['stock'] as $size => $qty)
                                             @if ($qty > 0)
                                                 <span class="avail-chip"><b>{{ $size }}</b> · {{ format_qty($qty) }}</span>
                                             @endif
                                         @endforeach
                                     </div>
                                 </td>
-                                <td class="text-end money">{{ money($row['complete_value']) }}</td>
+                                <td class="text-end money">{{ money($row['stock_value']) }}</td>
                                 <td class="text-muted fs-7 text-nowrap">{{ display_date($row['last_complete_date']) }}</td>
                             </tr>
                         @endforeach
@@ -123,9 +129,9 @@
                     <tfoot>
                         <tr class="table-total-row">
                             <td>Total</td>
-                            <td class="text-end money">{{ format_qty($stockRows->sum(fn ($row) => $row['complete_total'])) }} pcs</td>
+                            <td class="text-end money">{{ format_qty($stockRows->sum(fn ($row) => $row['stock_total'])) }} pcs</td>
                             <td></td>
-                            <td class="text-end money">{{ money($stockRows->sum(fn ($row) => $row['complete_value'])) }}</td>
+                            <td class="text-end money">{{ money($stockRows->sum(fn ($row) => $row['stock_value'])) }}</td>
                             <td></td>
                         </tr>
                     </tfoot>
@@ -259,7 +265,7 @@
         <div class="card-head">
             <div>
                 <h5><i class="bi bi-scissors me-1 text-primary"></i> Ruff — Waiting to be Completed</h5>
-                <p>These pieces are produced in Ruff but have not reached inventory yet.</p>
+                <p>These pieces are produced in Ruff but have not reached Complete production yet.</p>
             </div>
             <a href="{{ route('ruff.index') }}" class="btn btn-sm btn-light">View Ruff Production</a>
         </div>
@@ -298,6 +304,68 @@
                                 <td>
                                     <div class="avail-sizes">
                                         @foreach ($row['remaining'] as $size => $qty)
+                                            @if ($qty > 0)
+                                                <span class="avail-chip"><b>{{ $size }}</b> · {{ format_qty($qty) }}</span>
+                                            @endif
+                                        @endforeach
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
+
+    <div class="app-card">
+        <div class="card-head">
+            <div>
+                <h5><i class="bi bi-box-seam me-1 text-primary"></i> Packing — Completed but Not Yet Packed or Damaged</h5>
+                <p>Finished pieces available to pack. Packing or marking damaged removes them from this list.</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ route('damage.index') }}" class="btn btn-sm btn-light"><i class="bi bi-exclamation-diamond"></i> Damage</a>
+                <a href="{{ route('packing.index') }}" class="btn btn-sm btn-light">View Packing Production</a>
+            </div>
+        </div>
+
+        @if ($packingWip->isEmpty())
+            <div class="empty-state py-4">
+                <p class="mb-0">No completed pieces are waiting to be packed. Everything is either packed or marked damaged.</p>
+            </div>
+        @else
+            <div class="table-responsive">
+                <table class="table app-table table-scroll">
+                    <thead>
+                        <tr>
+                            <th>Article / Color</th>
+                            <th class="text-end">Complete</th>
+                            <th class="text-end">Damaged</th>
+                            <th class="text-end">Packed</th>
+                            <th class="text-end">Waiting to Pack</th>
+                            <th>Waiting by Size</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($packingWip as $row)
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{ $row['article'] }}</div>
+                                    <div class="color-chip mt-1">
+                                        <span style="background: {{ $row['color_code'] }};"></span>
+                                        {{ $row['color'] }}
+                                    </div>
+                                </td>
+                                <td class="text-end money">{{ format_qty($row['complete_total']) }}</td>
+                                <td class="text-end money">{{ format_qty($row['damage_total']) }}</td>
+                                <td class="text-end money">{{ format_qty($row['packing_total']) }}</td>
+                                <td class="text-end">
+                                    <span class="badge-soft badge-soft-warning">{{ format_qty($row['packing_available_total']) }} pcs</span>
+                                </td>
+                                <td>
+                                    <div class="avail-sizes">
+                                        @foreach ($row['packing_available'] as $size => $qty)
                                             @if ($qty > 0)
                                                 <span class="avail-chip"><b>{{ $size }}</b> · {{ format_qty($qty) }}</span>
                                             @endif

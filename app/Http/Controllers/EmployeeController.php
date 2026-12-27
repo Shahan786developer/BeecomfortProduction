@@ -64,7 +64,7 @@ class EmployeeController extends Controller
 
     public function destroy(Employee $employee)
     {
-        if ($employee->productionEntries()->exists() || $employee->cashPayments()->exists()) {
+        if ($employee->productionEntries()->exists() || $employee->cashPayments()->exists() || $employee->damageEntries()->exists()) {
             return back()->with('error', 'This employee has production or payment records and cannot be deleted. Mark them inactive instead.');
         }
 

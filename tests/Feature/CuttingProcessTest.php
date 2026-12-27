@@ -69,7 +69,7 @@ class CuttingProcessTest extends TestCase
         return array_merge([
             'article_id' => $this->article->id,
             'color_id' => $this->color->id,
-            'size_32' => 24,
+            'size_32' => 2,
             'size_44' => 2,
         ], $overrides);
     }
@@ -121,7 +121,7 @@ class CuttingProcessTest extends TestCase
 
     public function test_ruff_cannot_exceed_cutting_remaining(): void
     {
-        $this->createCutting(['size_32' => 5]);
+        $this->createCutting(['size_32' => 5 / 12]);
 
         $this->post(route('ruff.store'), $this->payload())->assertSessionHasErrors('items');
 
@@ -139,7 +139,7 @@ class CuttingProcessTest extends TestCase
                     'item_id' => $cuttingEntry->items()->first()->id,
                     'article_id' => $this->article->id,
                     'color_id' => $this->color->id,
-                    'size_32' => 10,
+                    'size_32' => 10 / 12,
                     'size_44' => 0,
                 ],
             ],

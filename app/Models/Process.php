@@ -41,6 +41,7 @@ class Process extends Model
             'cutting' => 'CUT',
             'ruff' => 'RUF',
             'complete' => 'CMP',
+            'packing' => 'PKG',
             default => strtoupper(substr($this->slug, 0, 3)),
         };
     }

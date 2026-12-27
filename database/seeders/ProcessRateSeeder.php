@@ -14,8 +14,9 @@ class ProcessRateSeeder extends Seeder
         $cutting = Process::query()->where('slug', 'cutting')->first();
         $ruff = Process::query()->where('slug', 'ruff')->first();
         $complete = Process::query()->where('slug', 'complete')->first();
+        $packing = Process::query()->where('slug', 'packing')->first();
 
-        if (! $cutting || ! $ruff || ! $complete) {
+        if (! $cutting || ! $ruff || ! $complete || ! $packing) {
             return;
         }
 
@@ -47,6 +48,11 @@ class ProcessRateSeeder extends Seeder
 
             ProcessRate::firstOrCreate(
                 ['article_id' => $article->id, 'process_id' => $complete->id],
+                ['rate_std' => $rate['complete_std'], 'rate_plus' => $rate['complete_plus']]
+            );
+
+            ProcessRate::firstOrCreate(
+                ['article_id' => $article->id, 'process_id' => $packing->id],
                 ['rate_std' => $rate['complete_std'], 'rate_plus' => $rate['complete_plus']]
             );
         }

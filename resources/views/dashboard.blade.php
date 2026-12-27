@@ -7,7 +7,7 @@
         <div class="page-heading-icon"><i class="bi bi-speedometer2"></i></div>
         <div class="page-heading-text">
             <h1>Production Dashboard</h1>
-            <p>Cutting, Ruff, Complete, inventory and employee payables at a glance.</p>
+            <p>Cutting, Ruff, Complete, Packing, damage, inventory and employee payables at a glance.</p>
         </div>
         <div class="page-heading-actions">
             <a href="{{ route('cutting.create') }}" class="btn btn-primary">
@@ -18,6 +18,9 @@
             </a>
             <a href="{{ route('complete.create') }}" class="btn btn-light">
                 <i class="bi bi-check2-circle"></i> New Complete Entry
+            </a>
+            <a href="{{ route('packing.create') }}" class="btn btn-light">
+                <i class="bi bi-box-seam"></i> New Packing Entry
             </a>
         </div>
     </div>
@@ -43,12 +46,16 @@
                     <strong>{{ format_qty($stats['complete']) }}</strong><span>pcs</span>
                 </div>
                 <div class="flow-metric">
-                    <small>In Inventory</small>
-                    <strong>{{ format_qty($stats['inventory']) }}</strong><span>pcs</span>
+                    <small>Packed</small>
+                    <strong>{{ format_qty($stats['packing'] ?? 0) }}</strong><span>pcs</span>
                 </div>
                 <div class="flow-metric">
-                    <small>Remaining</small>
-                    <strong>{{ format_qty($stats['remaining']) }}</strong><span>pcs</span>
+                    <small>Damaged</small>
+                    <strong>{{ format_qty($stats['damage'] ?? 0) }}</strong><span>pcs</span>
+                </div>
+                <div class="flow-metric">
+                    <small>In Inventory</small>
+                    <strong>{{ format_qty($stats['inventory']) }}</strong><span>pcs</span>
                 </div>
             </div>
 
@@ -57,7 +64,7 @@
             </div>
             <div class="flow-progress-label">
                 <span>{{ number_format($stats['completion_pct'], 1) }}% completed</span>
-                <span>{{ format_qty($stats['remaining']) }} pcs still in process</span>
+                <span>{{ format_qty($stats['remaining']) }} pcs still in process · {{ format_qty($stats['packing_balance'] ?? 0) }} pcs waiting to pack</span>
             </div>
         </div>
 
@@ -99,7 +106,7 @@
             <div>
                 <h5><i class="bi bi-box-seam me-1 text-primary"></i> Inventory Stock</h5>
                 <p>
-                    Finished goods received from Complete Production ·
+                    Available finished goods from Complete Production, minus packed and damaged pieces ·
                     {{ format_qty($stockSummary['articles']) }} article{{ $stockSummary['articles'] === 1 ? '' : 's' }} in stock.
                 </p>
             </div>
@@ -145,18 +152,21 @@
                                     </div>
                                 </td>
                                 <td class="text-end">
-                                    <span class="badge-soft badge-soft-success">{{ format_qty($row['complete_total']) }} pcs</span>
+                                    <span class="badge-soft badge-soft-success">{{ format_qty($row['stock_total'] ?? $row['complete_total']) }} pcs</span>
+                                    <div class="text-muted fs-8 mt-1">
+                                        Complete {{ format_qty($row['complete_total']) }} · Packed {{ format_qty($row['packing_total'] ?? 0) }} · Damage {{ format_qty($row['damage_total'] ?? 0) }}
+                                    </div>
                                 </td>
                                 <td>
                                     <div class="avail-sizes">
-                                        @foreach ($row['complete'] as $size => $qty)
+                                        @foreach (($row['stock'] ?? $row['complete']) as $size => $qty)
                                             @if ($qty > 0)
                                                 <span class="avail-chip"><b>{{ $size }}</b> · {{ format_qty($qty) }}</span>
                                             @endif
                                         @endforeach
                                     </div>
                                 </td>
-                                <td class="text-end money">{{ money($row['complete_value']) }}</td>
+                                <td class="text-end money">{{ money($row['stock_value'] ?? $row['complete_value']) }}</td>
                                 <td class="text-muted fs-7 text-nowrap">{{ display_date($row['last_complete_date']) }}</td>
                             </tr>
                         @endforeach
@@ -170,7 +180,7 @@
         <div class="card-head">
             <div>
                 <h5><i class="bi bi-boxes me-1 text-primary"></i> Work in Process</h5>
-                <p>Ruff quantity still waiting to be completed, by article and color. Cut work waiting for the Ruff stage is shown on the Inventory page.</p>
+                <p>Waiting in process: Ruff pieces to complete, cut pieces waiting for Ruff, and completed pieces waiting to pack. Details are on the Inventory page.</p>
             </div>
             <a href="{{ route('complete.create') }}" class="btn btn-sm btn-outline-primary">
                 <i class="bi bi-arrow-right-circle"></i> Complete Production
@@ -238,7 +248,7 @@
                 <div class="card-head">
                     <div>
                         <h5><i class="bi bi-clock-history me-1 text-primary"></i> Recent Production</h5>
-                        <p>Latest Cutting, Ruff and Complete entries.</p>
+                        <p>Latest Cutting, Ruff, Complete and Packing entries.</p>
                     </div>
                     <a href="{{ route('ruff.index') }}" class="btn btn-sm btn-light">View all</a>
                 </div>
@@ -336,6 +346,21 @@
         </a>
         <a href="{{ route('complete.create') }}" class="quick-action">
             <i class="bi bi-check2-circle"></i> Record Complete Work
+        </a>
+        <a href="{{ route('packing.create') }}" class="quick-action">
+            <i class="bi bi-box-seam"></i> Record Packing Work
+        </a>
+        <a href="{{ route('damage.create') }}" class="quick-action">
+            <i class="bi bi-exclamation-diamond"></i> Record Damage
+        </a>
+        <a href="{{ route('reports.weekly') }}" class="quick-action">
+            <i class="bi bi-calendar-week"></i> Weekly Report
+        </a>
+        <a href="{{ route('reports.cross-check') }}" class="quick-action">
+            <i class="bi bi-clipboard-check"></i> Cross-Check Report
+        </a>
+        <a href="{{ route('payments.create') }}" class="quick-action">
+            <i class="bi bi-cash-stack"></i> Cash Payment
         </a>
         <a href="{{ route('employees.create') }}" class="quick-action">
             <i class="bi bi-person-plus"></i> Add Employee

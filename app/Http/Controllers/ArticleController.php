@@ -63,8 +63,8 @@ class ArticleController extends Controller
 
     public function destroy(Article $article)
     {
-        if ($article->productionItems()->exists()) {
-            return back()->with('error', 'This article has production records and cannot be deleted. Mark it inactive instead.');
+        if ($article->productionItems()->exists() || $article->damageItems()->exists()) {
+            return back()->with('error', 'This article has production or damage records and cannot be deleted. Mark it inactive instead.');
         }
 
         $article->delete();

@@ -23,6 +23,10 @@ class InventoryController extends Controller
             ->sortByDesc('cutting_remaining_total')
             ->values();
 
+        $packingWip = collect($inventory->packingAvailableRows())
+            ->sortByDesc('packing_available_total')
+            ->values();
+
         $complete = Process::query()->where('slug', 'complete')->firstOrFail();
 
         $stockIns = ProductionEntry::query()
@@ -33,6 +37,17 @@ class InventoryController extends Controller
             ->paginate(8)
             ->withQueryString();
 
-        return view('inventory.index', compact('q', 'stockRows', 'stockSummary', 'wip', 'stockIns', 'cuttingWip'));
+        $stats = $inventory->totals();
+
+        return view('inventory.index', compact(
+            'q',
+            'stockRows',
+            'stockSummary',
+            'wip',
+            'stockIns',
+            'cuttingWip',
+            'packingWip',
+            'stats'
+        ));
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 
 if (! function_exists('money')) {
     function money(float|int|string|null $amount, bool $withSymbol = true): string
@@ -15,6 +16,62 @@ if (! function_exists('format_qty')) {
     function format_qty(float|int|string|null $qty): string
     {
         return number_format((float) $qty);
+    }
+}
+
+if (! function_exists('format_dozen')) {
+    /**
+     * Format a dozens value (e.g. 2 or 0.8333) without trailing zeroes.
+     */
+    function format_dozen(float|int|string|null $value): string
+    {
+        $formatted = rtrim(rtrim(number_format((float) $value, 4, '.', ''), '0'), '.');
+
+        return $formatted === '' || $formatted === '-0' ? '0' : $formatted;
+    }
+}
+
+if (! function_exists('resolve_date_filter')) {
+    /**
+     * Resolve the index-page date filter.
+     *
+     * With no date parameters the default window is the last 7 days
+     * (today - 6 days through today). Passing ?all=1 or clearing both
+     * dates shows all records.
+     *
+     * @return array{from: ?string, to: ?string, all: bool, is_default: bool}
+     */
+    function resolve_date_filter(Request $request, ?string $defaultFrom = null, ?string $defaultTo = null): array
+    {
+        $today = Carbon::today();
+        $defaultFrom ??= $today->copy()->subDays(6)->toDateString();
+        $defaultTo ??= $today->toDateString();
+
+        $from = $request->filled('from') ? (string) $request->query('from') : null;
+        $to = $request->filled('to') ? (string) $request->query('to') : null;
+
+        if ($from || $to) {
+            return ['from' => $from, 'to' => $to, 'all' => false, 'is_default' => false];
+        }
+
+        if ($request->boolean('all') || $request->query->has('from') || $request->query->has('to')) {
+            return ['from' => null, 'to' => null, 'all' => true, 'is_default' => false];
+        }
+
+        return ['from' => $defaultFrom, 'to' => $defaultTo, 'all' => false, 'is_default' => true];
+    }
+}
+
+if (! function_exists('apply_date_filter')) {
+    function apply_date_filter($query, string $column, ?string $from, ?string $to): void
+    {
+        if ($from) {
+            $query->whereDate($column, '>=', $from);
+        }
+
+        if ($to) {
+            $query->whereDate($column, '<=', $to);
+        }
     }
 }
 

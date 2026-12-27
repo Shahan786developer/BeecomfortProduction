@@ -3,6 +3,16 @@
     $action = $isEdit ? route($process->slug . '.update', $entry) : route($process->slug . '.store');
     $selectedEmployee = old('employee_id', $entry?->employee_id);
     $entryDate = old('entry_date', $entry?->entry_date?->format('Y-m-d') ?? now()->toDateString());
+    $badgeClass = match ($process->slug) {
+        'complete' => 'badge-soft-purple',
+        'packing' => 'badge-soft-success',
+        default => 'badge-soft-blue',
+    };
+    $processIcon = match ($process->slug) {
+        'complete' => 'bi-check2-circle',
+        'packing' => 'bi-box-seam',
+        default => 'bi-scissors',
+    };
 @endphp
 
 <form method="POST" action="{{ $action }}" id="productionForm">
@@ -17,8 +27,8 @@
                 <h5><i class="bi bi-person-badge me-1 text-primary"></i> Entry Details</h5>
                 <p>Select the employee and date for this {{ strtolower($process->name) }} work.</p>
             </div>
-            <span class="badge-soft {{ $process->slug === 'ruff' ? 'badge-soft-blue' : 'badge-soft-purple' }}">
-                <i class="bi {{ $process->slug === 'complete' ? 'bi-check2-circle' : 'bi-scissors' }}"></i>
+            <span class="badge-soft {{ $badgeClass }}">
+                <i class="bi {{ $processIcon }}"></i>
                 {{ $process->name }}
             </span>
         </div>
@@ -114,6 +124,15 @@
         </button>
     </div>
 
+    <div class="availability-panel mb-3">
+        <div class="avail-head">
+            <span><i class="bi bi-box"></i> Dozens entry for sizes 32–42</span>
+            <span>1 dozen = 12 pcs</span>
+        </div>
+        Sizes <strong>32–42</strong> are entered in <strong>dozens</strong> — for example, enter <strong>2</strong> and it becomes <strong>24 pcs</strong>.
+        Sizes <strong>44–50</strong> are entered directly in pieces.
+    </div>
+
     @if ($isRuff ?? false)
         <div class="availability-panel mb-3">
             <div class="avail-head">
@@ -139,6 +158,36 @@
             @else
                 Each size can only be completed up to the Ruff quantity still remaining for that article and color.
             @endif
+        </div>
+    @endif
+
+    @if ($isPacking ?? false)
+        <div class="availability-panel mb-3">
+            <div class="avail-head">
+                <span><i class="bi bi-box-seam"></i> Packing entry rule</span>
+                <span>{{ $isEdit ? 'Includes this entry' : 'Complete − Damaged − Packed' }}</span>
+            </div>
+            @if ($isEdit)
+                Each size can be packed up to the Complete quantity still available (Complete minus damaged and other packed pieces), including the quantity already saved on this entry.
+            @else
+                Each size can only be packed up to the Complete quantity that is not yet packed or marked damaged.
+            @endif
+        </div>
+    @endif
+
+    @if ($errors->has('items') || $errors->has('items.*'))
+        <div class="client-errors" style="display: block;">
+            <strong><i class="bi bi-exclamation-triangle"></i> Entry could not be saved:</strong>
+            <ul>
+                @foreach ($errors->get('items') as $message)
+                    <li>{{ $message }}</li>
+                @endforeach
+                @foreach ($errors->get('items.*') as $messages)
+                    @foreach ($messages as $message)
+                        <li>{{ $message }}</li>
+                    @endforeach
+                @endforeach
+            </ul>
         </div>
     @endif
 
@@ -170,7 +219,7 @@
                 <small>Total Pieces</small>
                 <div class="grand-total-value"><span id="totalQty">0</span><span>pcs</span></div>
                 <div class="grand-total-sub">
-                    Std <span id="totalStd">0</span> · Plus <span id="totalPlus">0</span>
+                    Std <span id="totalStd">0</span> pcs · Plus <span id="totalPlus">0</span> pcs
                 </div>
             </div>
 
@@ -195,6 +244,13 @@
         </div>
     @endif
 
+    @if ($isPacking ?? false)
+        <div class="inventory-note compact">
+            <i class="bi bi-clipboard-check"></i>
+            <span>Saving this entry records packed pieces. The Cross-check report shows Complete, Damaged, Packed and Balance side by side.</span>
+        </div>
+    @endif
+
     <div class="form-card mt-4">
         <div class="form-card-footer" style="border-top: 0; background: #fff;">
             <a href="{{ route($process->slug . '.index') }}" class="btn btn-light">Cancel</a>
@@ -210,6 +266,7 @@
         'employeeData' => $employeeData,
         'isComplete' => $isComplete,
         'isRuff' => (bool) ($isRuff ?? false),
+        'isPacking' => (bool) ($isPacking ?? false),
         'isEdit' => $isEdit,
     ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}</script>
 </form>
